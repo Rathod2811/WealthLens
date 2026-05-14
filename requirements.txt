@@ -1,0 +1,9 @@
+numpy
+pandas
+requests
+yfinance
+matplotlib
+beautifulsoup4
+mftool
+pyxirr
+streamlit
