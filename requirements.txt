@@ -7,3 +7,4 @@ beautifulsoup4
 mftool
 pyxirr
 streamlit
+yahooquery
