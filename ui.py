@@ -22,8 +22,210 @@ from app import (
 )
 
 # --- Page Config ---
-st.set_page_config(page_title="Mutual Fund Analyzer", layout="wide", page_icon="📈")
-st.title("📈 Mutual Fund Performance Analyzer")
+st.set_page_config(page_title="Investment Analyzer", layout="wide", page_icon="📈")
+st.title("📈 Investment Performance Analyzer")
+
+# --- Mode Selection ---
+analysis_mode = st.sidebar.radio("Select Asset Class", ["Mutual Funds", "Stocks"])
+
+if analysis_mode == "Stocks":
+    from stock_data import fetch_stock_history, get_stock_info
+    
+    st.header("📊 Stock Performance Analyzer")
+    st.sidebar.header("Select Stock")
+    
+    from stocks_categories_data import STOCKS_CATEGORIES_DATA
+    
+    stock_category = st.sidebar.selectbox("Stock Category", list(STOCKS_CATEGORIES_DATA.keys()))
+    stocks_in_cat = STOCKS_CATEGORIES_DATA[stock_category]
+    stock_map = {s['scheme_name']: s['scheme_code'] for s in stocks_in_cat}
+    
+    selected_stock_name = st.sidebar.selectbox("Company", list(stock_map.keys()))
+    ticker = stock_map[selected_stock_name]
+    
+    period = st.sidebar.selectbox("Time Period", ["1 Day", "1 Week", "15 Days", "100 Days", "1mo", "3mo", "6mo", "1y", "2y", "5y", "max"], index=3)
+    
+    st.sidebar.divider()
+    if st.sidebar.button("🔄 Sync Latest NSE Stocks List"):
+        from stock_data import fetch_and_update_stocks
+        with st.sidebar.status("Fetching from NSE..."):
+            success, msg = fetch_and_update_stocks()
+            if success:
+                st.sidebar.success(msg + " (App will auto-refresh)")
+            else:
+                st.sidebar.error(msg)
+    
+    if ticker:
+        with st.spinner(f"Fetching data for {ticker}..."):
+            info, info_err = get_stock_info(ticker)
+            if info_err or not info:
+                st.error(info_err or "Failed to fetch stock info.")
+            else:
+                st.subheader(info.get('longName', ticker))
+                
+                currency = info.get('currency', '')
+                curr_sym = "₹" if currency == "INR" else ("$" if currency == "USD" else currency + " ")
+                
+                current_price = info.get('currentPrice', info.get('regularMarketPrice'))
+                prev_close = info.get('previousClose')
+                
+                if current_price is not None:
+                    if prev_close is not None:
+                        change = current_price - prev_close
+                        pct_change = (change / prev_close) * 100
+                        color = "#00c04b" if change >= 0 else "#ff3333"  # green / red
+                        sign = "+" if change >= 0 else ""
+                        st.markdown(f"""
+                        <h1 style='margin-bottom: 0px; padding-bottom: 0px; font-size: 3.5rem;'>{curr_sym}{current_price:,.2f}</h1>
+                        <h3 style='color: {color}; margin-top: 0px; padding-top: 0px;'>{sign}{change:,.2f} ({sign}{pct_change:.2f}%)</h3>
+                        """, unsafe_allow_html=True)
+                    else:
+                        st.markdown(f"<h1 style='font-size: 3.5rem;'>{curr_sym}{current_price:,.2f}</h1>", unsafe_allow_html=True)
+                else:
+                    st.markdown("<h1>Price not available</h1>", unsafe_allow_html=True)
+                
+                st.write("") # Little spacing
+                
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Previous Close", f"{curr_sym}{prev_close}" if prev_close else "N/A")
+                c2.metric("52W High", f"{curr_sym}{info.get('fiftyTwoWeekHigh', 'N/A')}")
+                c3.metric("52W Low", f"{curr_sym}{info.get('fiftyTwoWeekLow', 'N/A')}")
+                
+                st.subheader("Fundamentals")
+                f1, f2, f3, f4 = st.columns(4)
+                
+                market_cap = info.get('marketCap', 0)
+                formatted_mc = f"{curr_sym}{market_cap/10000000:,.2f} Cr" if currency == "INR" else f"{curr_sym}{market_cap:,.0f}"
+                
+                f1.metric("Market Cap", formatted_mc)
+                
+                pe_ratio = info.get('trailingPE', info.get('forwardPE', 'N/A'))
+                f2.metric("P/E Ratio", f"{pe_ratio:.2f}" if isinstance(pe_ratio, (int, float)) else pe_ratio)
+                
+                pb_ratio = info.get('priceToBook', 'N/A')
+                f3.metric("P/B Ratio", f"{pb_ratio:.2f}" if isinstance(pb_ratio, (int, float)) else pb_ratio)
+                
+                div_yield = info.get('dividendYield')
+                f4.metric("Dividend Yield", f"{div_yield*100:.2f}%" if div_yield else "N/A")
+                
+                f5, f6, f7, f8 = st.columns(4)
+                roe = info.get('returnOnEquity')
+                f5.metric("ROE", f"{roe*100:.2f}%" if roe else "N/A")
+                
+                eps = info.get('trailingEps', 'N/A')
+                f6.metric("EPS (TTM)", f"{curr_sym}{eps:.2f}" if isinstance(eps, (int, float)) else f"{curr_sym}{eps}")
+                
+                debt_eq = info.get('debtToEquity', 'N/A')
+                f7.metric("Debt to Equity", f"{debt_eq:.2f}" if isinstance(debt_eq, (int, float)) else debt_eq)
+                
+                beta = info.get('beta', 'N/A')
+                f8.metric("Beta", f"{beta:.2f}" if isinstance(beta, (int, float)) else beta)
+                
+                with st.expander("Company Summary & Details"):
+                    st.write(f"**Sector:** {info.get('sector', 'N/A')} | **Industry:** {info.get('industry', 'N/A')}")
+                    st.write(f"**About the Company:** {info.get('longBusinessSummary', 'N/A')}")
+                    
+            short_periods = ["1 Day", "1 Week", "15 Days", "100 Days", "1mo", "3mo", "6mo"]
+            fetch_period = "1y" if period in short_periods else period
+                
+            df, err = fetch_stock_history(ticker, period=fetch_period)
+            
+            if err or df is None or df.empty:
+                st.warning(err or "Failed to fetch historical data.")
+            else:
+                # Calculate Daily Change BEFORE slicing so the oldest row has proper data
+                df['Change (₹)'] = df['Close'].diff()
+                df['Change (%)'] = (df['Change (₹)'] / df['Close'].shift(1)) * 100
+                
+                # Create a specific dataframe for the Graph (based on user selected period)
+                if period == "1 Day":
+                    df_graph, err_intra = fetch_stock_history(ticker, period="1d", interval="5m")
+                    if err_intra or df_graph is None or df_graph.empty:
+                        st.warning("Intraday data unavailable. Falling back to 1-Week view.")
+                        df_graph = df.copy().tail(5)
+                    else:
+                        df_graph['Change (₹)'] = df_graph['Close'].diff()
+                        df_graph['Change (%)'] = (df_graph['Change (₹)'] / df_graph['Close'].shift(1)) * 100
+                else:
+                    df_graph = df.copy()
+                    if period == "1 Week":
+                        df_graph = df_graph.tail(5)
+                    elif period == "15 Days":
+                        df_graph = df_graph.tail(15)
+                    elif period == "100 Days":
+                        df_graph = df_graph.tail(100)
+                    elif period == "1mo":
+                        df_graph = df_graph.tail(22)
+                    elif period == "3mo":
+                        df_graph = df_graph.tail(65)
+                    elif period == "6mo":
+                        df_graph = df_graph.tail(130)
+                    
+                df_graph = df_graph.reset_index(drop=True)
+                
+                colors = ['#00c04b' if close_p >= open_p else '#ff3333' 
+                          for open_p, close_p in zip(df_graph['Open'], df_graph['Close'])]
+                          
+                hover_texts = [
+                    f"{'5m' if period == '1 Day' else 'Daily'} Change: {'+' if row[0] > 0 else ''}{row[0]:.2f} ({'+' if row[1] > 0 else ''}{row[1]:.2f}%)" 
+                    if pd.notna(row[0]) else f"{'5m' if period == '1 Day' else 'Daily'} Change: N/A" 
+                    for row in df_graph[['Change (₹)', 'Change (%)']].values
+                ]
+                
+                import plotly.graph_objects as go
+                from plotly.subplots import make_subplots
+                
+                st.divider()
+                col_chart, col_table = st.columns([0.65, 0.35], gap="large")
+                
+                with col_chart:
+                    st.subheader(f"Price Trend ({period})")
+                    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, 
+                                        vertical_spacing=0.03, row_heights=[0.7, 0.3])
+
+                    fig.add_trace(go.Candlestick(x=df_graph['Date'],
+                                    open=df_graph['Open'], high=df_graph['High'],
+                                    low=df_graph['Low'], close=df_graph['Close'],
+                                    text=hover_texts, hoverinfo="x+y+text+name",
+                                    increasing_line_color='#00c04b', decreasing_line_color='#ff3333',
+                                    name='Price'), row=1, col=1)
+                    
+                    fig.add_trace(go.Bar(x=df_graph['Date'], y=df_graph['Volume'], 
+                                         text=hover_texts, hoverinfo="x+y+text+name",
+                                         marker_color=colors, name='Daily Volume'), row=2, col=1)
+
+                    # Remove weekend/holiday gaps explicitly
+                    import pandas as pd
+                    dt_all = pd.date_range(start=df_graph['Date'].iloc[0], end=df_graph['Date'].iloc[-1])
+                    dt_obs = [d.strftime("%Y-%m-%d") for d in df_graph['Date']]
+                    dt_breaks = [d for d in dt_all.strftime("%Y-%m-%d").tolist() if d not in dt_obs]
+
+                    fig.update_layout(
+                        xaxis_rangeslider_visible=False,
+                        margin=dict(l=0, r=0, t=10, b=0),
+                        height=600,
+                        showlegend=False
+                    )
+                    
+                    fig.update_xaxes(
+                        rangeslider_visible=False,
+                        rangebreaks=[dict(values=dt_breaks)]
+                    )
+                    st.plotly_chart(fig, use_container_width=True)
+                    
+                with col_table:
+                    st.subheader("Historical Data (100 Days)")
+                    
+                    df_table = df.copy().tail(100).sort_values(by="Date", ascending=False).reset_index(drop=True)
+                    df_table.index = df_table.index + 1
+                    
+                    df_table['Close'] = df_table['Close'].round(2)
+                    df_table['Change (₹)'] = df_table['Change (₹)'].apply(lambda x: f"+{x:.2f}" if pd.notna(x) and x > 0 else (f"{x:.2f}" if pd.notna(x) else "N/A"))
+                    df_table['Change (%)'] = df_table['Change (%)'].apply(lambda x: f"+{x:.2f}%" if pd.notna(x) and x > 0 else (f"{x:.2f}%" if pd.notna(x) else "N/A"))
+                    
+                    display_cols = ['Date', 'Close', 'Change (₹)', 'Change (%)']
+                    st.dataframe(df_table[display_cols], use_container_width=True, height=600)
+    st.stop()
 
 # --- Sidebar Setup ---
 st.sidebar.header("Select Mutual Fund")
