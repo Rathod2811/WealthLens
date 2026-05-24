@@ -1,5 +1,7 @@
 # 🔭 WealthLens
 
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-black?logo=github)](https://github.com/Rathod2811/WealthLens)
+
 Welcome to **WealthLens**, a comprehensive, interactive dashboard built with Python and Streamlit. This application allows users to seamlessly track, analyze, and visualize the performance of both **Indian Mutual Funds** and **NSE Listed Equities**.
 
 ## 🌟 Key Features
@@ -38,7 +40,11 @@ Welcome to **WealthLens**, a comprehensive, interactive dashboard built with Pyt
 Make sure you have Python 3.9+ installed.
 
 ### Installation
-1. Clone the repository to your local machine.
+1. Clone the repository to your local machine:
+   ```bash
+   git clone https://github.com/Rathod2811/WealthLens.git
+   cd WealthLens
+   ```
 2. Install the required Python dependencies:
    ```bash
    pip install -r requirements.txt
