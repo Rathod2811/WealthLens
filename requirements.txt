@@ -8,3 +8,4 @@ mftool
 pyxirr
 streamlit
 yahooquery
+plotly

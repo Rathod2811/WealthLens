@@ -92,7 +92,7 @@ def fetch_and_update_stocks():
                 "scheme_name": name
             })
             
-        with open('stocks_categories_data.py', 'w', encoding='utf-8') as f:
+        with open('stock_list.py', 'w', encoding='utf-8') as f:
             f.write("STOCKS_CATEGORIES_DATA = {\n")
             f.write('    "All NSE Stocks": [\n')
             for i, s in enumerate(stocks_data["All NSE Stocks"]):

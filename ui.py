@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import streamlit as st
 
-from categories_data import CATEGORIES_DATA
+from sip_list import CATEGORIES_DATA
 from indicators import (
     map_sector_trends,
     analyze_fund_stack,
@@ -13,8 +13,8 @@ from indicators import (
     future_sip_predictor
 )
 
-# Import backend functions from app.py
-from app import (
+# Import backend functions from sip_data.py
+from sip_data import (
     mf,
     calculate_sip,
     get_performance_bands,
@@ -22,8 +22,8 @@ from app import (
 )
 
 # --- Page Config ---
-st.set_page_config(page_title="Investment Analyzer", layout="wide", page_icon="📈")
-st.title("📈 Investment Performance Analyzer")
+st.set_page_config(page_title="WealthLens", layout="wide", page_icon="🔭")
+st.title("🔭 WealthLens: Ultimate Indian Market Dashboard")
 
 # --- Mode Selection ---
 analysis_mode = st.sidebar.radio("Select Asset Class", ["Mutual Funds", "Stocks"])
@@ -34,7 +34,7 @@ if analysis_mode == "Stocks":
     st.header("📊 Stock Performance Analyzer")
     st.sidebar.header("Select Stock")
     
-    from stocks_categories_data import STOCKS_CATEGORIES_DATA
+    from stock_list import STOCKS_CATEGORIES_DATA
     
     stock_category = st.sidebar.selectbox("Stock Category", list(STOCKS_CATEGORIES_DATA.keys()))
     stocks_in_cat = STOCKS_CATEGORIES_DATA[stock_category]
